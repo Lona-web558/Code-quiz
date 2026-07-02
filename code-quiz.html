@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>fill.exe — Node.js &amp; Express Terminal Quiz</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #090c10;
+    --panel: #10151c;
+    --panel-2: #141b24;
+    --line: #232c38;
+    --text: #c7d2de;
+    --text-dim: #6b7889;
+    --node: #6fcf3c;
+    --node-dim: #3f7a24;
+    --express-blue: #4f9dde;
+    --amber: #f2b544;
+    --red: #ef5b5b;
+    --violet: #b088f9;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ height:100%; }
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(111,207,60,0.08), transparent 60%),
+      radial-gradient(ellipse 800px 500px at 100% 10%, rgba(79,157,222,0.07), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    min-height: 100vh;
+    padding: 28px 14px 60px;
+  }
+  .mono{ font-family: 'JetBrains Mono', monospace; }
+
+  /* ---- terminal window chrome ---- */
+  .term{
+    max-width: 980px;
+    margin: 0 auto;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 40px 80px -30px rgba(0,0,0,0.7);
+  }
+  .term-bar{
+    display:flex; align-items:center; gap:8px;
+    padding: 10px 14px;
+    background: linear-gradient(180deg,#161d27,#111620);
+    border-bottom: 1px solid var(--line);
+  }
+  .dot{ width:11px; height:11px; border-radius:50%; }
+  .dot.r{ background:#ef5b5b; } .dot.y{ background:#f2b544; } .dot.g{ background:#3fc95a; }
+  .term-title{
+    flex:1; text-align:center;
+    font-size: 0.78rem; color: var(--text-dim);
+    letter-spacing: .04em;
+  }
+  .term-title span{ color: var(--node); }
+
+  .tabs{
+    display:flex; gap:2px; padding: 0 10px; background: var(--panel-2);
+    border-bottom: 1px solid var(--line);
+  }
+  .tab{
+    padding: 9px 16px; font-size: 0.8rem; color: var(--text-dim);
+    border-bottom: 2px solid transparent; cursor:default;
+  }
+  .tab.active.node{ color: var(--node); border-color: var(--node); }
+  .tab.active.express{ color: var(--express-blue); border-color: var(--express-blue); }
+
+  .term-body{ padding: 22px 24px 26px; }
+
+  /* ---- HUD ---- */
+  .hud{
+    display:flex; flex-wrap: wrap; gap: 10px 22px; align-items:center;
+    margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px dashed var(--line);
+    font-size: 0.85rem;
+  }
+  .hud .item{ color: var(--text-dim); }
+  .hud .item b{ color: var(--text); font-weight:600; }
+  .timerwrap{ margin-left:auto; display:flex; align-items:center; gap:10px; min-width:220px; }
+  .timebar{ flex:1; height:8px; background:#1b232f; border-radius:6px; overflow:hidden; border:1px solid var(--line); }
+  .timebar > div{ height:100%; background: linear-gradient(90deg,var(--node),#a6e04a); transition: width .3s linear, background .3s; }
+  .timebar.warn > div{ background: linear-gradient(90deg,var(--amber),#ffd27a); }
+  .timebar.crit > div{ background: linear-gradient(90deg,var(--red),#ff8b8b); }
+  #timeLabel{ font-variant-numeric: tabular-nums; min-width: 44px; text-align:right;}
+
+  /* ---- code panel ---- */
+  .code-shell{
+    background: #0b0f14; border:1px solid var(--line); border-radius: 8px;
+    padding: 18px 18px 16px; position:relative; overflow-x:auto;
+  }
+  .code-shell .fname{
+    position:absolute; top:-11px; left:14px; background: var(--panel);
+    padding: 0 8px; font-size: 0.7rem; color: var(--text-dim); letter-spacing:.03em;
+  }
+  pre.codeblock{
+    margin:0; white-space: pre-wrap; word-break: break-word;
+    font-size: 0.92rem; line-height: 1.75; color: #b7c2cf;
+  }
+  .kw{ color:#c792ea; } .fn{ color:#82aaff; } .str{ color: var(--node); } .cm{ color:#546477; font-style:italic;}
+  .num{ color:#f78c6c;}
+
+  .blank{
+    display:inline-block; min-width: 72px;
+    background: #161f2b; border: 1px solid #2c3a4d; border-bottom: 2px solid var(--express-blue);
+    color: #fff; font-family:'JetBrains Mono',monospace; font-size:0.9rem;
+    padding: 1px 7px; border-radius: 4px; outline:none; text-align:center;
+  }
+  .blank:focus{ border-color: var(--node); box-shadow: 0 0 0 3px rgba(111,207,60,0.15); }
+  .blank.ok{ border-color: var(--node); background: rgba(111,207,60,0.12); color:#d7ffc0; border-bottom-color: var(--node);}
+  .blank.bad{ border-color: var(--red); background: rgba(239,91,91,0.12); color:#ffd6d6; border-bottom-color: var(--red);}
+  .blank[disabled]{ opacity:.9; }
+
+  .reveal{ font-size:0.78rem; color: var(--amber); margin-top:2px; }
+
+  .prompt-desc{ font-size:0.9rem; color: var(--text-dim); margin-bottom: 12px; }
+
+  .btn-node{
+    background: var(--node); border:none; color:#08210a; font-weight:700;
+    font-family:'JetBrains Mono',monospace; letter-spacing:.02em;
+  }
+  .btn-node:hover{ background:#84e34c; color:#08210a; }
+  .btn-node:disabled{ background:#2b3a25; color:#5b6a53; }
+  .btn-ghost{
+    background: transparent; border:1px solid var(--line); color: var(--text-dim);
+    font-family:'JetBrains Mono',monospace;
+  }
+  .btn-ghost:hover{ border-color: var(--express-blue); color: var(--express-blue); }
+
+  .qfooter{ display:flex; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap;}
+
+  /* ---- score sheet ---- */
+  .scorepanel{
+    margin-top: 22px; border-top: 1px dashed var(--line); padding-top: 16px;
+  }
+  .scorepanel h6{
+    font-family:'JetBrains Mono',monospace; color: var(--text-dim); font-size:0.72rem;
+    letter-spacing:.12em; text-transform:uppercase; margin-bottom:10px;
+  }
+  table.sheet{ width:100%; font-size:0.82rem; }
+  table.sheet th{ color: var(--text-dim); font-weight:500; font-size:0.72rem; text-transform:uppercase; letter-spacing:.05em; padding-bottom:6px; }
+  table.sheet td{ padding: 5px 6px; border-top: 1px solid var(--line); }
+  table.sheet tr.best td{ color: var(--node); }
+  .pill{ display:inline-block; padding: 1px 9px; border-radius: 20px; font-size:0.7rem; font-family:'JetBrains Mono',monospace;}
+  .pill.node{ background: rgba(111,207,60,0.15); color: var(--node); border:1px solid rgba(111,207,60,0.35);}
+  .pill.express{ background: rgba(79,157,222,0.15); color: var(--express-blue); border:1px solid rgba(79,157,222,0.35);}
+
+  /* ---- start / end screens ---- */
+  .center-screen{ text-align:center; padding: 30px 10px 10px; }
+  .glow-title{
+    font-family:'JetBrains Mono',monospace; font-weight:800; font-size: 2rem;
+    color:#fff; letter-spacing:-0.01em;
+  }
+  .glow-title .g{ color: var(--node); text-shadow: 0 0 26px rgba(111,207,60,0.45); }
+  .glow-title .b{ color: var(--express-blue); text-shadow: 0 0 26px rgba(79,157,222,0.45); }
+  .lede{ color: var(--text-dim); font-size:0.95rem; max-width: 520px; margin: 10px auto 26px; }
+
+  .statgrid{ display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin: 22px 0 26px; }
+  .statcard{
+    background: var(--panel-2); border:1px solid var(--line); border-radius:8px;
+    padding: 14px 22px; min-width: 130px;
+  }
+  .statcard .v{ font-family:'JetBrains Mono',monospace; font-size:1.6rem; font-weight:700; color:#fff; }
+  .statcard .l{ font-size:0.7rem; color: var(--text-dim); text-transform:uppercase; letter-spacing:.08em; margin-top:2px;}
+  .statcard.good .v{ color: var(--node); }
+  .statcard.bad .v{ color: var(--red); }
+
+  .cursor{ display:inline-block; width:9px; height:1.1em; background:var(--node); vertical-align:middle; animation: blink 1s step-end infinite; margin-left:4px;}
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  .hint-note{ font-size:0.75rem; color:var(--text-dim); margin-top:6px;}
+  footer.note{ text-align:center; color:var(--text-dim); font-size:0.72rem; margin-top:18px; }
+</style>
+</head>
+<body>
+
+<div class="term">
+  <div class="term-bar">
+    <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+    <div class="term-title">~/quiz — <span>node</span> &amp; <span style="color:var(--express-blue)">express</span> fill-in-the-blank</div>
+    <div style="width:52px"></div>
+  </div>
+  <div class="tabs">
+    <div class="tab active node">server.js — http</div>
+    <div class="tab active express">app.js — express</div>
+  </div>
+
+  <div class="term-body">
+
+    <!-- START SCREEN -->
+    <div id="startScreen" class="center-screen">
+      <div class="glow-title">fill<span class="g">.</span>exe<span class="cursor"></span></div>
+      <p class="lede">Complete the missing pieces of real Node.js <code class="mono">http</code> and Express snippets from memory. 180 seconds on the clock. Wrong answers are revealed instantly — no mercy.</p>
+      <div class="statgrid">
+        <div class="statcard"><div class="v" id="bestScoreDisplay">0</div><div class="l">Best Score</div></div>
+        <div class="statcard"><div class="v" id="gamesPlayedDisplay">0</div><div class="l">Runs Logged</div></div>
+      </div>
+      <button class="btn btn-node px-4 py-2" id="startBtn">$ node start-quiz.js</button>
+      <p class="hint-note">Difficulty: hard · streams, headers, middleware, routing internals</p>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="gameScreen" style="display:none;">
+      <div class="hud">
+        <div class="item">SCORE <b id="scoreVal">0</b></div>
+        <div class="item">STREAK <b id="streakVal">0</b></div>
+        <div class="item">Q <b id="qIndex">1</b>/<span id="qTotal">–</span></div>
+        <div class="timerwrap">
+          <span class="mono" style="font-size:0.75rem;color:var(--text-dim);">TIME</span>
+          <div class="timebar" id="timeBarWrap"><div id="timeBarFill" style="width:100%"></div></div>
+          <span class="mono" id="timeLabel">180s</span>
+        </div>
+      </div>
+
+      <div id="qTopicPill" class="pill node mb-2">http</div>
+      <p class="prompt-desc" id="qDesc">Loading question…</p>
+
+      <div class="code-shell">
+        <span class="fname mono" id="qFile">server.js</span>
+        <pre class="codeblock mono" id="qCode"></pre>
+      </div>
+      <div id="revealArea"></div>
+
+      <div class="qfooter">
+        <button class="btn btn-node px-4" id="checkBtn">Check answer(s)</button>
+        <button class="btn btn-ghost px-4" id="nextBtn" style="display:none;">Next question →</button>
+        <span class="hint-note ms-auto" id="livingHint"></span>
+      </div>
+    </div>
+
+    <!-- END SCREEN -->
+    <div id="endScreen" class="center-screen" style="display:none;">
+      <div class="glow-title">time<span class="b">'s up</span><span class="cursor"></span></div>
+      <div class="statgrid">
+        <div class="statcard good"><div class="v" id="finalScore">0</div><div class="l">Score</div></div>
+        <div class="statcard"><div class="v" id="finalQCount">0</div><div class="l">Questions Seen</div></div>
+        <div class="statcard" id="accCard"><div class="v" id="finalAcc">0%</div><div class="l">Blank Accuracy</div></div>
+        <div class="statcard bad"><div class="v" id="finalWrong">0</div><div class="l">Wrong Blanks</div></div>
+      </div>
+      <button class="btn btn-node px-4 py-2" id="restartBtn">$ node start-quiz.js --again</button>
+
+      <div class="scorepanel text-start">
+        <h6>// score_sheet.log <span id="sheetSyncNote" style="text-transform:none;letter-spacing:0;color:var(--text-dim);"></span></h6>
+        <div style="max-height:220px; overflow-y:auto;">
+          <table class="sheet mono">
+            <thead><tr><th>#</th><th>Date</th><th>Score</th><th>Accuracy</th><th>Best</th></tr></thead>
+            <tbody id="sheetBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+<footer class="note">Storage note: this quiz saves your score history using the artifact's built-in persistent storage (not browser localStorage).</footer>
+
+<script>
+(function(){
+
+/* ============ QUESTION BANK ============ */
+const QUESTIONS = [
+  // ---------- NODE http ----------
+  {
+    topic:'http', file:'server.js',
+    desc:'Import the built-in module and create a server with the correct callback signature.',
+    code:`const http = ___B1___('http');
+
+const server = http.___B2___((req, res) => {
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/plain');
+  res.end('Hello World\\n');
+});
+
+server.listen(3000);`,
+    blanks:{B1:'require', B2:'createServer'}
+  },
+  {
+    topic:'http', file:'server.js',
+    desc:'Send a JSON response manually, setting status and headers in one call.',
+    code:`const server = http.createServer((req, res) => {
+  const body = JSON.stringify({ ok: true });
+  res.___B1___(200, { 'Content-Type': 'application/json' });
+  res.___B2___(body);
+});`,
+    blanks:{B1:'writeHead', B2:'end'}
+  },
+  {
+    topic:'http', file:'server.js',
+    desc:'Read an incoming POST body by listening to the request stream events.',
+    code:`let body = [];
+req.___B1___('data', (chunk) => {
+  body.push(chunk);
+});
+req.___B2___('end', () => {
+  body = Buffer.___B3___(body).toString();
+  console.log(body);
+});`,
+    blanks:{B1:'on', B2:'on', B3:'concat'}
+  },
+  {
+    topic:'http', file:'server.js',
+    desc:'Parse the URL and query string of an incoming request (legacy url module, second arg parses the query into an object).',
+    code:`const url = require('url');
+
+const parsed = url.___B1___(req.url, ___B2___);
+console.log(parsed.pathname, parsed.query);`,
+    blanks:{B1:'parse', B2:'true'}
+  },
+  {
+    topic:'http', file:'server.js',
+    desc:'Make an outbound HTTP request as a client and collect the streamed response.',
+    code:`const req = http.___B1___('http://example.com', (res) => {
+  let data = '';
+  res.___B2___('data', chunk => data += chunk);
+  res.on('___B3___', () => console.log(data));
+});
+req.end();`,
+    blanks:{B1:'request', B2:'on', B3:'end'}
+  },
+  {
+    topic:'http', file:'server.js',
+    desc:'Log the assigned port after the server starts listening — fill in the callback and template value.',
+    code:`server.listen(port, hostname, () => {
+  console.log(\`Server running at http://\${hostname}:\${___B1___}/\`);
+});`,
+    blanks:{B1:'port'}
+  },
+  {
+    topic:'http', file:'server.js',
+    desc:'Route by method and pathname without a framework.',
+    code:`const server = http.createServer((req, res) => {
+  if (req.___B1___ === 'GET' && req.___B2___ === '/users') {
+    res.end('list users');
+  } else {
+    res.___B3___ = 404;
+    res.end('Not found');
+  }
+});`,
+    blanks:{B1:'method', B2:'url', B3:'statusCode'}
+  },
+  {
+    topic:'http', file:'server.js',
+    desc:'Stream a file to the response instead of loading it fully into memory.',
+    code:`const fs = require('fs');
+
+const server = http.createServer((req, res) => {
+  const stream = fs.___B1___('./big.txt');
+  stream.___B2___(res);
+});`,
+    blanks:{B1:'createReadStream', B2:'pipe'}
+  },
+
+  // ---------- EXPRESS ----------
+  {
+    topic:'express', file:'app.js',
+    desc:'Set up a minimal Express app and start it listening, logging on startup.',
+    code:`const express = ___B1___('express');
+const app = express();
+
+app.get('/', (req, res) => {
+  res.send('Hello World!');
+});
+
+app.___B2___(3000, () => {
+  console.log('Express server listening');
+});`,
+    blanks:{B1:'require', B2:'listen'}
+  },
+  {
+    topic:'express', file:'app.js',
+    desc:'Register global middleware to parse incoming JSON request bodies.',
+    code:`app.___B1___(express.___B2___());
+
+app.post('/users', (req, res) => {
+  console.log(req.body);
+  res.status(201).json(req.body);
+});`,
+    blanks:{B1:'use', B2:'json'}
+  },
+  {
+    topic:'express', file:'app.js',
+    desc:'Read a dynamic route parameter from the URL.',
+    code:`app.get('/users/:id', (req, res) => {
+  const userId = req.___B1___.id;
+  res.json({ id: userId });
+});`,
+    blanks:{B1:'params'}
+  },
+  {
+    topic:'express', file:'app.js',
+    desc:'Write custom middleware that logs each request, then hands control to the next handler.',
+    code:`app.use((req, res, ___B1___) => {
+  console.log(\`\${req.method} \${req.url}\`);
+  ___B2___();
+});`,
+    blanks:{B1:'next', B2:'next'}
+  },
+  {
+    topic:'express', file:'app.js',
+    desc:'Define an error-handling middleware — note the required arity of the callback.',
+    code:`app.use((err, req, res, next) => {
+  console.error(err.___B1___);
+  res.___B2___(500).json({ error: 'Something broke' });
+});`,
+    blanks:{B1:'stack', B2:'status'}
+  },
+  {
+    topic:'express', file:'app.js',
+    desc:'Mount a modular Router on a base path.',
+    code:`const router = express.___B1___();
+
+router.get('/profile', (req, res) => res.send('profile'));
+
+app.___B2___('/users', router);`,
+    blanks:{B1:'Router', B2:'use'}
+  },
+  {
+    topic:'express', file:'app.js',
+    desc:'Serve a folder of static assets (CSS, images) directly.',
+    code:`app.use(express.___B1___('public'));`,
+    blanks:{B1:'static'}
+  },
+  {
+    topic:'express', file:'app.js',
+    desc:'Read a query string parameter and forward an async error to the error handler.',
+    code:`app.get('/search', async (req, res, next) => {
+  try {
+    const term = req.___B1___.q;
+    res.json({ term });
+  } catch (err) {
+    ___B2___(err);
+  }
+});`,
+    blanks:{B1:'query', B2:'next'}
+  }
+];
+
+/* ============ STATE ============ */
+const GAME_SECONDS = 180;
+let pool = [];
+let currentIndex = 0;
+let currentQ = null;
+let score = 0;
+let streak = 0;
+let questionsSeen = 0;
+let blanksTotal = 0;
+let blanksCorrect = 0;
+let timeLeft = GAME_SECONDS;
+let timerHandle = null;
+let answeredThisQ = false;
+
+/* ============ ELEMENTS ============ */
+const startScreen = document.getElementById('startScreen');
+const gameScreen  = document.getElementById('gameScreen');
+const endScreen   = document.getElementById('endScreen');
+
+const scoreVal = document.getElementById('scoreVal');
+const streakVal = document.getElementById('streakVal');
+const qIndexEl = document.getElementById('qIndex');
+const qTotalEl = document.getElementById('qTotal');
+const timeBarFill = document.getElementById('timeBarFill');
+const timeBarWrap = document.getElementById('timeBarWrap');
+const timeLabel = document.getElementById('timeLabel');
+const qTopicPill = document.getElementById('qTopicPill');
+const qDesc = document.getElementById('qDesc');
+const qFile = document.getElementById('qFile');
+const qCode = document.getElementById('qCode');
+const revealArea = document.getElementById('revealArea');
+const checkBtn = document.getElementById('checkBtn');
+const nextBtn = document.getElementById('nextBtn');
+const livingHint = document.getElementById('livingHint');
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', startGame);
+checkBtn.addEventListener('click', checkAnswer);
+nextBtn.addEventListener('click', nextQuestion);
+
+/* ============ STORAGE (artifact persistent storage, not localStorage) ============ */
+async function loadHistory(){
+  try{
+    const res = await window.storage.get('quiz-history', false);
+    return res ? JSON.parse(res.value) : [];
+  }catch(e){
+    return [];
+  }
+}
+async function saveHistory(history){
+  try{
+    await window.storage.set('quiz-history', JSON.stringify(history), false);
+  }catch(e){ /* non-fatal */ }
+}
+
+async function refreshFrontStats(){
+  const history = await loadHistory();
+  const best = history.reduce((m,h)=>Math.max(m,h.score),0);
+  document.getElementById('bestScoreDisplay').textContent = best;
+  document.getElementById('gamesPlayedDisplay').textContent = history.length;
+}
+refreshFrontStats();
+
+/* ============ HELPERS ============ */
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function syntaxHighlight(codeWithPlaceholders){
+  // escape html
+  let escaped = codeWithPlaceholders
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  // simple keyword/string highlighting (order matters)
+  escaped = escaped
+    .replace(/(['"`])(?:(?!\1).)*\1/g, m => `<span class="str">${m}</span>`)
+    .replace(/\b(const|let|var|function|return|if|else|require|new|async|await|try|catch)\b/g, '<span class="kw">$1</span>')
+    .replace(/\b(\d+)\b/g, '<span class="num">$1</span>');
+  return escaped;
+}
+
+function renderQuestion(q){
+  qDesc.textContent = q.desc;
+  qFile.textContent = q.file;
+  qTopicPill.textContent = q.topic;
+  qTopicPill.className = 'pill mb-2 ' + q.topic;
+
+  let html = syntaxHighlight(q.code);
+  // replace ___Bn___ placeholders with input fields (after escaping, tokens survive since underscores untouched)
+  Object.keys(q.blanks).forEach(key=>{
+    const token = `___${key}___`;
+    const input = `<input type="text" autocomplete="off" spellcheck="false" class="blank" data-blank="${key}" style="width:${Math.max(70, q.blanks[key].length*11)}px">`;
+    html = html.split(token).join(input);
+  });
+  qCode.innerHTML = html;
+  revealArea.innerHTML = '';
+  checkBtn.style.display = 'inline-block';
+  checkBtn.disabled = false;
+  nextBtn.style.display = 'none';
+  livingHint.textContent = `${Object.keys(q.blanks).length} blank(s)`;
+  answeredThisQ = false;
+
+  const firstInput = qCode.querySelector('.blank');
+  if(firstInput) firstInput.focus();
+}
+
+function pickNextQuestion(){
+  if(currentIndex >= pool.length){
+    pool = shuffle(QUESTIONS);
+    currentIndex = 0;
+  }
+  currentQ = pool[currentIndex++];
+  questionsSeen++;
+  qIndexEl.textContent = questionsSeen;
+  renderQuestion(currentQ);
+}
+
+function checkAnswer(){
+  if(answeredThisQ) return;
+  answeredThisQ = true;
+  const inputs = qCode.querySelectorAll('.blank');
+  let allCorrect = true;
+  let wrongList = [];
+
+  inputs.forEach(inp=>{
+    const key = inp.dataset.blank;
+    const expected = currentQ.blanks[key].trim();
+    const given = inp.value.trim();
+    const isRight = given.toLowerCase() === expected.toLowerCase() && given.length>0;
+    blanksTotal++;
+    inp.disabled = true;
+    if(isRight){
+      inp.classList.add('ok');
+      blanksCorrect++;
+    } else {
+      inp.classList.add('bad');
+      allCorrect = false;
+      wrongList.push(`<code>${key}</code> → expected <code>${expected}</code>${given ? `, you wrote <code>${given}</code>` : ' (left blank)'}`);
+    }
+  });
+
+  if(allCorrect){
+    streak++;
+    const gained = 10 * inputs.length + Math.min(streak,5)*2;
+    score += gained;
+    revealArea.innerHTML = `<div class="reveal" style="color:var(--node)">✓ correct — +${gained} points (streak ${streak})</div>`;
+  } else {
+    streak = 0;
+    revealArea.innerHTML = `<div class="reveal">✗ not quite —<br>${wrongList.join('<br>')}</div>`;
+  }
+
+  scoreVal.textContent = score;
+  streakVal.textContent = streak;
+  checkBtn.style.display = 'none';
+  nextBtn.style.display = 'inline-block';
+  nextBtn.focus();
+}
+
+function nextQuestion(){
+  if(timeLeft <= 0) return;
+  pickNextQuestion();
+}
+
+/* ============ TIMER ============ */
+function tick(){
+  timeLeft--;
+  if(timeLeft < 0) timeLeft = 0;
+  const pct = (timeLeft / GAME_SECONDS) * 100;
+  timeBarFill.style.width = pct + '%';
+  timeLabel.textContent = timeLeft + 's';
+
+  timeBarWrap.classList.remove('warn','crit');
+  if(timeLeft <= 15) timeBarWrap.classList.add('crit');
+  else if(timeLeft <= 45) timeBarWrap.classList.add('warn');
+
+  if(timeLeft <= 0){
+    clearInterval(timerHandle);
+    endGame();
+  }
+}
+
+/* ============ GAME FLOW ============ */
+function startGame(){
+  score = 0; streak = 0; questionsSeen = 0; blanksTotal = 0; blanksCorrect = 0;
+  timeLeft = GAME_SECONDS;
+  currentIndex = 0;
+  pool = shuffle(QUESTIONS);
+
+  scoreVal.textContent = 0;
+  streakVal.textContent = 0;
+  timeBarFill.style.width = '100%';
+  timeBarWrap.classList.remove('warn','crit');
+  timeLabel.textContent = GAME_SECONDS + 's';
+
+  startScreen.style.display = 'none';
+  endScreen.style.display = 'none';
+  gameScreen.style.display = 'block';
+
+  pickNextQuestion();
+  clearInterval(timerHandle);
+  timerHandle = setInterval(tick, 1000);
+}
+
+async function endGame(){
+  gameScreen.style.display = 'none';
+  endScreen.style.display = 'block';
+
+  const acc = blanksTotal ? Math.round((blanksCorrect/blanksTotal)*100) : 0;
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('finalQCount').textContent = questionsSeen;
+  document.getElementById('finalAcc').textContent = acc + '%';
+  document.getElementById('finalWrong').textContent = (blanksTotal - blanksCorrect);
+
+  const history = await loadHistory();
+  const best = history.reduce((m,h)=>Math.max(m,h.score),0);
+  const entry = {
+    date: new Date().toLocaleString(),
+    score, accuracy: acc, questions: questionsSeen
+  };
+  history.unshift(entry);
+  await saveHistory(history);
+  document.getElementById('sheetSyncNote').textContent = score > best ? '· new best!' : '';
+
+  renderSheet(history);
+  refreshFrontStats();
+}
+
+function renderSheet(history){
+  const body = document.getElementById('sheetBody');
+  const best = history.reduce((m,h)=>Math.max(m,h.score),0);
+  body.innerHTML = history.slice(0,12).map((h,i)=>`
+    <tr class="${h.score===best ? 'best' : ''}">
+      <td>${history.length-i}</td>
+      <td>${h.date}</td>
+      <td>${h.score}</td>
+      <td>${h.accuracy}%</td>
+      <td>${h.score===best ? '★' : ''}</td>
+    </tr>`).join('');
+}
+
+/* Allow Enter key to trigger check / next */
+document.addEventListener('keydown', (e)=>{
+  if(e.key !== 'Enter') return;
+  if(gameScreen.style.display === 'block'){
+    if(checkBtn.style.display !== 'none') checkAnswer();
+    else if(nextBtn.style.display !== 'none') nextQuestion();
+  }
+});
+
+})();
+</script>
+</body>
+</html>
